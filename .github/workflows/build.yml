@@ -1,7 +1,7 @@
 name: Build Infinity Player
 on:
-  workflow_dispatch: {}
-  push: { tags: ['v*'] }
+  workflow_dispatch: {}          # Run workflow: build, test and publish the downloads
+  push: { branches: [main] }     # every code change: build and test only
 permissions: { contents: read }
 jobs:
   windows:
@@ -79,6 +79,7 @@ jobs:
       - run: npx vite build && npx cap sync ios
       - run: xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
   release: # only when both desktop versions installed and played sound
+    if: github.event_name == 'workflow_dispatch'
     needs: [windows, linux]
     runs-on: ubuntu-latest
     permissions: { contents: write }
