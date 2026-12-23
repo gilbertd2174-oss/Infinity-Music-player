@@ -1,0 +1,26 @@
+# Infinity Player 1.0.0
+
+Plays your own audio files, internet radio and podcasts. One interface, three shells:
+
+| Platform | Shell | Get it running |
+|---|---|---|
+| Windows | Electron (`electron/`) | run the Setup file, or `npm run dist:win` on Windows |
+| Linux | Electron (`electron/`) | install the .deb or run the AppImage, or `npm run dist:linux` |
+| iPhone and iPad (iOS 16.4+) | Capacitor (`ios/`) | needs a Mac, steps below |
+
+## iPhone
+1. On a Mac with Xcode and Node 22: `npm install`, then `npm run ios`. Xcode opens.
+2. Click **App** in the left column, then **Signing & Capabilities**, and pick your Apple ID under Team.
+3. Plug in the iPhone, choose it at the top, press Run.
+
+A free Apple ID install lasts 7 days. TestFlight and the App Store need the paid Apple Developer Program.
+`.github/workflows/build.yml` builds Windows and Linux and compile-checks iOS once this folder is its own GitHub repository.
+
+## Where things are
+- `src/engine.js` playback, queue, shuffle, equaliser. `src/platform.js` everything device-specific.
+- `src/online.js` radio (Radio Browser directory) and podcasts (Apple's podcast search, RSS).
+- `src/style.css` the 8 INFINITY skins. `src/controls.js` ribbed skirt knob and colour channel cap fader.
+- `npm start` runs the desktop app from source.
+
+## Keys (desktop)
+Space play/pause. Ctrl+Right/Left next/previous. Ctrl+Up/Down volume. Ctrl+F search. On a knob or fader: drag, scroll or arrow keys; double-click resets; hold Shift to drag finely.

@@ -1,0 +1,6 @@
+{
+  "appId": "audio.vog.infinityplayer",
+  "appName": "Infinity Player",
+  "webDir": "dist",
+  "ios": { "contentInset": "never", "backgroundColor": "#16181d" }
+}
