@@ -48,7 +48,7 @@ async function readTags(d) {
 let busy = false;
 async function importAll(list) {
   const todo = list.filter((d) => { const t = S.tracks.get(d.id); return !S.ignored.includes(d.id) && (!t || t.missing || (d.mtime && t.mtime !== d.mtime)); });
-  let done = 0, bad = 0, next = 0;
+  let done = 0, bad = 0, next = 0, fresh = 0;
   const one = async () => {
     while (next < todo.length) {
       const d = todo[next++];
@@ -57,6 +57,7 @@ async function importAll(list) {
       const c = m.common, bare = d.name.replace(/\.[^.]+$/, ''), old = S.tracks.get(d.id);
       const t = { id: d.id, path: d.path, size: d.size, mtime: d.mtime, title: c.title || bare, artist: c.artist || 'Unknown artist', album: c.album || 'Unknown album', albumArtist: c.albumartist || '',
         year: c.year || null, genre: c.genre?.[0] || '', no: c.track?.no || 0, disc: c.disk?.no || 1, dur: m.duration || 0, added: old?.added || Date.now(), plays: old?.plays || 0, art: null };
+      if (!old) fresh++;
       const key = m.picture ? (c.album ? albumKey(t) : t.id) : null;
       if (key && await saveArt(key, m.picture)) t.art = key;
       await putTrack(t); done++;
@@ -65,21 +66,27 @@ async function importAll(list) {
     }
   };
   await Promise.all([one(), one(), one(), one()]);
-  return { added: done, bad };
+  return { added: fresh, bad };
 }
 async function run(getList, full) {
   if (busy) { emit('toast', 'Still adding the last batch. Try again when it finishes.'); return; }
-  busy = true;
+  busy = true; emit('scan');
   try {
     const list = await getList(); if (!list) return;
     const r = await importAll(list);
-    if (full) { const here = new Set(list.map((d) => d.id)); for (const t of [...S.tracks.values()]) if (!here.has(t.id) && !t.missing) await putTrack({ ...t, missing: true }); }
+    if (full) {
+      const here = new Set(list.map((d) => d.id)); r.gone = 0;
+      for (const t of [...S.tracks.values()]) if (!here.has(t.id) && !t.missing) { r.gone++; await putTrack({ ...t, missing: true }); }
+      S.settings.lastScan = { at: Date.now(), added: r.added, gone: r.gone }; save('settings');
+    }
     emit('library');
     if (r.added) emit('toast', `${r.added} ${r.added === 1 ? 'song' : 'songs'} added.${r.bad ? ` ${r.bad} had no readable tags, so they use the file name.` : ''}`);
     return r;
   } catch (e) { emit('toast', `Couldn't add that music: ${e.message}`); }
-  finally { busy = false; emit('import', null); }
+  finally { busy = false; emit('import', null); emit('scan'); }
 }
+export const scanning = () => busy;
+export const inFolder = (t, f) => t.id.startsWith(f) && (/[/\\]$/.test(f) || /[/\\]/.test(t.id[f.length] || ''));
 export const hasFolders = kind === 'desktop';
 export const rescan = () => kind === 'desktop' ? run(() => window.vog.scan(), true) : kind === 'ios' ? run(iosFiles, true) : Promise.resolve();
 async function storeAll(files) {
@@ -99,7 +106,9 @@ export const folders = () => window.vog.folders();
 export async function removeFolder(f) {
   await window.vog.removeFolder(f);
   const left = new Set((await window.vog.scan()).map((d) => d.id));
-  await deleteTracks([...S.tracks.values()].filter((t) => /[/\\]/.test(t.id.slice(f.length, f.length + 1)) && t.id.startsWith(f) && !left.has(t.id)).map((t) => t.id));
+  S.ignored = S.ignored.filter((id) => !inFolder({ id }, f)); save('ignored');
+  const ids = [...S.tracks.values()].filter((t) => inFolder(t, f) && !left.has(t.id)).map((t) => t.id);
+  await deleteTracks(ids); return ids;
 }
 export async function removeTrack(t) {
   if (kind === 'desktop') { S.ignored.push(t.id); save('ignored'); }

@@ -5,7 +5,7 @@ import '@fontsource/space-grotesk/latin-400.css'; import '@fontsource/space-grot
 import './style.css';
 import { h, icon, btn, clock, long, count } from './dom.js';
 import { defs, knob, fader } from './controls.js';
-import { S, EQ_FREQS, on, emit, save, loadStore, artUrl, allTracks, sortTracks, albums, artists, albumKey, uid, deleteTracks } from './store.js';
+import { S, bus, EQ_FREQS, on, emit, save, loadStore, artUrl, allTracks, sortTracks, albums, artists, albumKey, uid, deleteTracks } from './store.js';
 import * as plat from './platform.js';
 import * as eng from './engine.js';
 import { findStations, findPodcasts, loadFeed } from './online.js';
@@ -57,7 +57,7 @@ const VIEWS = {};
 let search = '', term = '';
 function render() {
   cleanups.splice(0).forEach((f) => f());
-  const area = ['radio', 'podcasts', 'podcast', 'sound'].includes(view.name);
+  const area = ['radio', 'podcasts', 'podcast', 'sound', 'folders'].includes(view.name);
   const libSearch = !area && h('label', { class: 'field' }, icon('search'), h('input', { type: 'search', placeholder: 'Search your music', 'aria-label': 'Search your music', value: search, oninput: (e) => { search = e.target.value; body.replaceChildren(content()); } }));
   const content = () => { cleanups.splice(0).forEach((f) => f()); return !area && search.trim() ? searchView(search.trim()) : (VIEWS[view.name] || VIEWS.home)(view.param); };
   const body = h('div', {}, content());
@@ -65,8 +65,8 @@ function render() {
   marks(); nav();
 }
 on('library', () => { if ($.main && !document.activeElement?.closest?.('.field') && view.name !== 'radio') { const y = $.main.scrollTop; render(); $.main.scrollTop = y; } else nav(); });
-const addButton = () => h('button', { class: 'btn addb', 'aria-label': 'Add music', onclick: (e) => plat.hasFolders ? menu(e.currentTarget, [{ text: 'Add a folder…', go: plat.addFolder }, { text: 'Add files…', go: plat.addMusic }, { text: 'Check folders for changes', go: async () => { const r = await plat.rescan(); if (r && !r.added) emit('toast', 'Everything is up to date.'); } }]) : plat.addMusic() }, icon('plus'), 'Add music');
-const NAV = [['home', 'Home', 'home'], ['songs', 'Songs', 'music'], ['albums', 'Albums', 'disc'], ['artists', 'Artists', 'person'], ['liked', 'Liked songs', 'heart'], ['radio', 'Radio', 'radio'], ['podcasts', 'Podcasts', 'mic'], ['sound', 'Sound and skins', 'sliders']];
+const addButton = () => h('button', { class: 'btn addb', 'aria-label': 'Add music', onclick: (e) => plat.hasFolders ? menu(e.currentTarget, [{ text: 'Add a folder…', go: plat.addFolder }, { text: 'Add files…', go: plat.addMusic }, { text: 'Scan folders now', go: scanNow }, { text: 'Music folders', go: () => { search = ''; go('folders'); } }]) : plat.addMusic() }, icon('plus'), 'Add music');
+const NAV = [['home', 'Home', 'home'], ['songs', 'Songs', 'music'], ['albums', 'Albums', 'disc'], ['artists', 'Artists', 'person'], ['liked', 'Liked songs', 'heart'], ['radio', 'Radio', 'radio'], ['podcasts', 'Podcasts', 'mic'], ...(plat.hasFolders ? [['folders', 'Music folders', 'folder']] : []), ['sound', 'Sound and skins', 'sliders']];
 const section = () => ({ album: 'albums', artist: 'artists', podcast: 'podcasts' }[view.name] || view.name);
 function nav() {
   const s = section();
@@ -228,9 +228,24 @@ VIEWS.sound = () => {
   const sw = h('button', { class: 'sw', role: 'switch', onclick: () => { eng.setSound({ eqOn: !S.settings.eqOn }); sync(); } }, h('i'), 'Equaliser'), eq = h('div', { class: 'eq' }), sync = () => { sw.setAttribute('aria-checked', S.settings.eqOn); eq.classList.toggle('dim', !S.settings.eqOn); }; sync();
   eq.append(h('div', { class: 'eqh' }, sw, h('div', { class: 'row' }, sel, h('button', { class: 'btn', onclick: () => { eng.setSound({ bands: EQ_FREQS.map(() => 0), pre: 0, balance: 0, eqOn: false }); render(); } }, 'Reset'))), cv, h('div', { class: 'desk' }, h('div', { class: 'fds' }, faders), h('div', { class: 'kns' }, pre, bal)));
   let raf; const loop = () => { if (cv.isConnected && !document.hidden) drawEq(cv); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); cleanups.push(() => cancelAnimationFrame(raf));
-  const fbox = h('div', { class: 'sec', style: { 'max-width': '1040px' } });
-  if (plat.hasFolders) plat.folders().then((l) => fbox.replaceChildren(h('h2', {}, 'Music folders'), ...l.map((f) => h('div', { class: 'row', style: { 'justify-content': 'space-between', padding: '6px 0', 'flex-wrap': 'nowrap' } }, h('span', { class: 'cut' }, f), h('button', { class: 'btn', onclick: async () => { if (await ask({ title: 'Remove this folder?', text: `Songs in ${f} leave your library and playlists. The files stay on your computer.`, ok: 'Remove folder', danger: true })) { const gone = allTracks().filter((t) => t.id.startsWith(f)).map((t) => t.id); await plat.removeFolder(f); eng.dropMissing(gone.filter((i) => !S.tracks.has(i))); render(); } } }, 'Remove'))), h('div', { class: 'row', style: { 'padding-top': '10px' } }, h('button', { class: 'btn', onclick: plat.addFolder }, icon('folder'), 'Add a folder'))));
-  return frag(h('div', { class: 'title' }, h('h1', {}, 'Sound')), eq, plat.kind === 'ios' ? h('p', { class: 'muted sm', style: { 'padding-top': '10px' } }, 'On iPhone the equaliser works on your own songs, not on radio or podcasts.') : null, h('section', { class: 'sec', style: { 'padding-top': '28px' } }, h('h2', {}, 'Skin'), h('div', { class: 'skins' }, SKINS.map(([k, n]) => h('button', { class: 'skin', 'data-skin': k, 'aria-pressed': s.skin === k, onclick: (e) => { setSkin(k); document.querySelectorAll('.skin').forEach((x) => x.setAttribute('aria-pressed', x.dataset.skin === k)); } }, h('div'), h('span', {}, n))))), fbox);
+  return frag(h('div', { class: 'title' }, h('h1', {}, 'Sound')), eq, plat.kind === 'ios' ? h('p', { class: 'muted sm', style: { 'padding-top': '10px' } }, 'On iPhone the equaliser works on your own songs, not on radio or podcasts.') : null, h('section', { class: 'sec', style: { 'padding-top': '28px' } }, h('h2', {}, 'Skin'), h('div', { class: 'skins' }, SKINS.map(([k, n]) => h('button', { class: 'skin', 'data-skin': k, 'aria-pressed': s.skin === k, onclick: (e) => { setSkin(k); document.querySelectorAll('.skin').forEach((x) => x.setAttribute('aria-pressed', x.dataset.skin === k)); } }, h('div'), h('span', {}, n))))));
+};
+
+/* ---------- music folders ---------- */
+async function scanNow() { const r = await plat.rescan(); if (r && !r.added) emit('toast', r.gone ? `No new songs. ${count(r.gone, 'song')} can't be found any more.` : 'No new songs. Your library is up to date.'); }
+const when = (t) => { const d = new Date(t), today = new Date().toDateString() === d.toDateString(); return `${today ? 'today' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} at ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`; };
+VIEWS.folders = () => {
+  const list = h('div', {}), info = h('p', { class: 'muted' }), scan = h('button', { class: 'btn pri', onclick: scanNow }, icon('refresh'), h('span', {}, 'Scan now'));
+  const auto = h('button', { class: 'sw', role: 'switch', 'aria-checked': String(S.settings.autoScan), onclick: () => { S.settings.autoScan = !S.settings.autoScan; save('settings'); auto.setAttribute('aria-checked', S.settings.autoScan); } }, h('i'), 'Scan automatically when Infinity Player opens');
+  const draw = async () => {
+    const fs = await plat.folders(), l = S.settings.lastScan, busy = plat.scanning(), all = allTracks();
+    scan.disabled = busy || !fs.length; scan.lastChild.textContent = busy ? 'Scanning…' : 'Scan now';
+    info.textContent = !fs.length ? 'Choose the folders where you keep your audio. Folders inside them are included.' : l ? `Last scanned ${when(l.at)}. ${count(l.added, 'new song')}${l.gone ? `, ${l.gone} not found` : ''}.` : 'Not scanned yet.';
+    list.replaceChildren(...fs.map(({ path: f, found }) => h('div', { class: 'row folder' }, icon('folder'), h('div', { class: 't' }, h('b', { class: 'cut', title: f }, f), h('span', { class: 'muted sm' }, found ? count(all.filter((t) => !t.missing && plat.inFolder(t, f)).length, 'song') : 'Folder not found. Reconnect the drive, then scan again.')),
+      h('button', { class: 'btn', 'aria-label': `Remove ${f}`, onclick: async () => { if (await ask({ title: 'Remove this folder?', text: `Songs in ${f} leave your library and playlists. The files stay on your computer.`, ok: 'Remove folder', danger: true })) { eng.dropMissing(await plat.removeFolder(f)); render(); } } }, 'Remove'))));
+  };
+  draw(); const upd = () => draw(); bus.addEventListener('scan', upd); cleanups.push(() => bus.removeEventListener('scan', upd));
+  return frag(h('div', { class: 'title' }, h('div', {}, h('h1', {}, 'Music folders'), info), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: plat.addFolder }, icon('plus'), 'Add folder'), scan)), list, h('div', { style: { padding: '22px 0' } }, auto));
 };
 
 /* ---------- player bar, full-screen player, queue ---------- */
@@ -293,6 +308,7 @@ async function boot() {
   addEventListener('dragenter', (e) => { if (files(e) && !depth++) document.body.append(veil = h('div', { class: 'drop' }, 'Drop to add to your library')); }); addEventListener('dragleave', (e) => { if (files(e) && !--depth) veil?.remove(); }); addEventListener('dragover', (e) => files(e) && e.preventDefault());
   addEventListener('drop', (e) => { if (!files(e)) return; e.preventDefault(); depth = 0; veil?.remove(); plat.addDropped([...e.dataTransfer.files]); });
   if (plat.kind === 'web') navigator.storage?.persist?.();
-  plat.rescan(); for (const p of S.podcasts) if (Date.now() - p.checked > 3600e3) refresh(p);
+  if (plat.kind !== 'desktop' || S.settings.autoScan) plat.rescan();
+  for (const p of S.podcasts) if (Date.now() - p.checked > 3600e3) refresh(p);
 }
 boot();

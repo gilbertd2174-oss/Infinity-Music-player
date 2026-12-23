@@ -1,4 +1,4 @@
-# Infinity Player 1.1.0
+# Infinity Player 1.2.0
 
 Plays your own audio files, internet radio and podcasts. One interface, three shells:
 
@@ -21,6 +21,9 @@ A free Apple ID install lasts 7 days. TestFlight and the App Store need the paid
 - `src/online.js` radio (Radio Browser directory) and podcasts (Apple's podcast search, RSS).
 - `src/style.css` the 8 INFINITY skins. `src/controls.js` ribbed skirt knob and colour channel cap fader.
 - `npm start` runs the desktop app from source.
+
+## Music folders (Windows and Linux)
+Add folders on the Music folders page. They are scanned each time the app opens (there is a switch for that) and whenever you press Scan now. Folders inside them are included.
 
 ## Opening files by double-click
 Windows: Settings > Apps > Default apps > Infinity Player, then set each file type. Linux: right-click a song > Open With > Infinity Player > always use.

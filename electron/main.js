@@ -70,7 +70,7 @@ handle('pick-folder', async () => {
   await addPaths(r.filePaths); return true;
 });
 handle('add-paths', addPaths);
-handle('folders', () => sources.folders);
+handle('folders', () => Promise.all(sources.folders.map(async (f) => ({ path: f, found: !!(await fs.stat(f).catch(() => null)) }))));
 handle('remove-folder', async (f) => { sources.folders = sources.folders.filter((x) => x !== f); await saveSources(); });
 handle('scan', async () => {
   const found = new Set(sources.files);

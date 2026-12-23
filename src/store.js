@@ -20,7 +20,7 @@ export const dbDel = (s, k) => tx(s, 'readwrite', (o) => o.delete(k));
 export const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 export const S = {
   tracks: new Map(), playlists: [], liked: [], stations: [], podcasts: [], progress: {}, history: [], ignored: [], queue: null,
-  settings: { skin: 'graphite', volume: 0.8, muted: false, eqOn: false, bands: EQ_FREQS.map(() => 0), pre: 0, balance: 0, shuffle: false, repeat: 'off', rate: 1, sort: 'title' },
+  settings: { skin: 'graphite', volume: 0.8, muted: false, eqOn: false, bands: EQ_FREQS.map(() => 0), pre: 0, balance: 0, shuffle: false, repeat: 'off', rate: 1, sort: 'title', autoScan: true, lastScan: null },
 };
 const KV = ['playlists', 'liked', 'stations', 'podcasts', 'progress', 'history', 'ignored', 'queue', 'settings'];
 
