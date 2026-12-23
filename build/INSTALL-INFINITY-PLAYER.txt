@@ -1,0 +1,25 @@
+Infinity Player for Windows - how to install
+============================================
+
+1. Unzip this download (right-click > Extract All).
+2. Double-click  Infinity-Player-x.x.x-Setup.exe
+3. If Windows shows "Windows protected your PC", click  More info  >  Run anyway.
+   (This appears for new software from small publishers.)
+4. Follow the setup steps. Infinity Player is added to the Start menu and your desktop.
+
+Requirements
+  - Windows 10 or 11, 64-bit
+
+First start
+  - Open  Music folders  and choose the folders where you keep your audio.
+  - To open songs by double-click: Windows Settings > Apps > Default apps >
+    Infinity Player, then set each file type.
+
+Updating
+  Close Infinity Player and run a newer Setup file. Your library, playlists and
+  settings are kept.
+
+Uninstalling
+  Windows Settings > Apps > Infinity Player > Uninstall. Your music is never deleted.
+
+Help: https://vogaudio.com

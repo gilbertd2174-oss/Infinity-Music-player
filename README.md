@@ -1,10 +1,12 @@
 # Infinity Player 1.2.0
 
+**Download: [latest version](https://github.com/gilbertd2174-oss/Infinity-Music-player/releases/latest)**
+
 Plays your own audio files, internet radio and podcasts. One interface, three shells:
 
 | Platform | Shell | Get it running |
 |---|---|---|
-| Windows | Electron (`electron/`) | run the Setup file, or `npm run dist:win` on Windows |
+| Windows | Electron (`electron/`) | run the Setup file, or `npm run dist:win` (needs NSIS) |
 | Linux | Electron (`electron/`) | install the .deb or run the AppImage, or `npm run dist:linux` |
 | iPhone and iPad (iOS 16.4+) | Capacitor (`ios/`) | needs a Mac, steps below |
 
@@ -14,7 +16,8 @@ Plays your own audio files, internet radio and podcasts. One interface, three sh
 3. Plug in the iPhone, choose it at the top, press Run.
 
 A free Apple ID install lasts 7 days. TestFlight and the App Store need the paid Apple Developer Program.
-`.github/workflows/build.yml` builds Windows and Linux and compile-checks iOS once this folder is its own GitHub repository.
+## Publishing a new version
+Change the version in `package.json`, then Actions > Build Infinity Player > Run workflow. It builds Windows and Linux, installs and plays test files on both, compile-checks iOS, and publishes the downloads on the Releases page.
 
 ## Where things are
 - `src/engine.js` playback, queue, shuffle, equaliser. `src/platform.js` everything device-specific.

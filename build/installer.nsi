@@ -1,4 +1,4 @@
-; Windows installer that can be built on Linux without Wine: makensis -DSRC=release/win-unpacked -DOUT=release/Infinity-Player-1.2.0-Setup.exe build/installer.nsi
+; Windows installer, run by tools/make-installer.mjs
 Unicode true
 !include "MUI2.nsh"
 !include "${__FILEDIR__}/associate.nsh"
@@ -17,10 +17,10 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "1.2.0.0"
+VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "Infinity Player"
 VIAddVersionKey "FileDescription" "Infinity Player Setup"
-VIAddVersionKey "FileVersion" "1.2.0"
+VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "VOG Audio"
 ; The folder is fixed on purpose, so uninstalling can never remove anything else.
 Section
@@ -38,7 +38,7 @@ Section
   CreateShortcut "$SMPROGRAMS\Infinity Player.lnk" "$INSTDIR\Infinity Player.exe"
   CreateShortcut "$DESKTOP\Infinity Player.lnk" "$INSTDIR\Infinity Player.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Infinity Player"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.2.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "Publisher" "VOG Audio"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Infinity Player.exe"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

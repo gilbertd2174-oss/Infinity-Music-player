@@ -7,8 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "start": "node tools/get-ffmpeg.mjs linux win32 && vite build && electron .",
-    "dist:linux": "node tools/check-formats.mjs && node tools/get-ffmpeg.mjs linux && vite build && electron-builder --linux",
-    "dist:win": "node tools/check-formats.mjs && node tools/get-ffmpeg.mjs win32 && vite build && electron-builder --win",
+    "dist:linux": "node tools/check-formats.mjs && node tools/get-ffmpeg.mjs linux && vite build && electron-builder --linux --publish never",
+    "dist:win": "node tools/check-formats.mjs && node tools/get-ffmpeg.mjs win32 && vite build && electron-builder --win --publish never && node tools/make-installer.mjs",
     "ios": "vite build && cap sync ios && cap open ios"
   },
   "author": "VOG Audio <infinity-player@localhost>",
@@ -116,10 +116,9 @@
     },
     "win": {
       "target": [
-        "nsis",
         "zip"
       ],
-      "icon": "build/icon.png",
+      "icon": "build/icon.ico",
       "extraResources": [
         {
           "from": "vendor/win32",
@@ -131,12 +130,10 @@
           ]
         }
       ]
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "artifactName": "Infinity-Player-${version}-Setup.${ext}",
-      "include": "build/associate.nsh"
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gilbertd2174-oss/Infinity-Music-player.git"
   }
 }
