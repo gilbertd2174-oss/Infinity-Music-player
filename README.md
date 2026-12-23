@@ -1,4 +1,4 @@
-# Infinity Player 1.0.0
+# Infinity Player 1.1.0
 
 Plays your own audio files, internet radio and podcasts. One interface, three shells:
 
@@ -21,6 +21,10 @@ A free Apple ID install lasts 7 days. TestFlight and the App Store need the paid
 - `src/online.js` radio (Radio Browser directory) and podcasts (Apple's podcast search, RSS).
 - `src/style.css` the 8 INFINITY skins. `src/controls.js` ribbed skirt knob and colour channel cap fader.
 - `npm start` runs the desktop app from source.
+
+## Opening files by double-click
+Windows: Settings > Apps > Default apps > Infinity Player, then set each file type. Linux: right-click a song > Open With > Infinity Player > always use.
+Plays MP3, M4A, AAC, FLAC, WAV, OGG and Opus directly. WMA, Apple Lossless, AIFF, APE, WavPack, DSD, AC3, DTS and about 20 more are converted on the fly to lossless FLAC by a bundled FFmpeg (LGPL, a separate program; its licences are installed next to it in resources/ffmpeg). MIDI has no recorded sound and copy-protected files can't be read.
 
 ## Keys (desktop)
 Space play/pause. Ctrl+Right/Left next/previous. Ctrl+Up/Down volume. Ctrl+F search. On a knob or fader: drag, scroll or arrow keys; double-click resets; hold Shift to drag finely.

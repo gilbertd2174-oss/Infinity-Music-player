@@ -10,7 +10,7 @@ export const live = { analyser: null };
 const mk = () => {
   const a = new Audio(); a.preload = 'auto';
   a.addEventListener('timeupdate', () => a === el && tick());
-  a.addEventListener('durationchange', () => a === el && emit('time'));
+  a.addEventListener('durationchange', () => { if (a !== el) return; emit('time'); const c = current(), t = c?.kind === 'track' && S.tracks.get(c.id); if (t && !t.dur && isFinite(a.duration) && a.duration > 0) putTrack({ ...t, dur: a.duration }); });
   a.addEventListener('ended', () => a === el && ended());
   for (const e of ['play', 'pause', 'playing', 'waiting']) a.addEventListener(e, () => { if (a !== el) return; if (e === 'playing') fails = 0; if (e === 'pause' && !a.ended) persist(); emit('state', e); sync(); });
   a.addEventListener('error', () => { if (a === el && a.getAttribute('src')) failed(); });
@@ -74,6 +74,13 @@ export function enqueue(items, next) {
   if (q.plain) q.plain.splice(next ? q.plain.indexOf(current()) + 1 : q.plain.length, 0, ...n);
   changed(); emit('toast', next ? 'Playing next.' : 'Added to the queue.');
 }
+let lastOpen = 0;
+export function openFiles(items) { // selecting several files opens them one by one, so those that arrive together form one queue
+  if (!items.length) return;
+  const more = Date.now() - lastOpen < 2500 && current(); lastOpen = Date.now();
+  if (!more) return playList(items);
+  const n = items.map(tag); q.items.push(...n); q.plain?.push(...n); changed();
+}
 export function jump(qid) { const i = q.items.findIndex((x) => x.qid === qid); if (i >= 0) { q.i = i; fails = 0; changed(); load(null, true); } }
 export function unqueue(qid) { const i = q.items.findIndex((x) => x.qid === qid); if (i < 0 || i === q.i) return; q.items.splice(i, 1); if (i < q.i) q.i--; if (q.plain) q.plain = q.plain.filter((x) => x.qid !== qid); changed(); }
 export function moveQueued(qid, by) { const i = q.items.findIndex((x) => x.qid === qid), j = i + by; if (i <= q.i || j <= q.i || j >= q.items.length) return; [q.items[i], q.items[j]] = [q.items[j], q.items[i]]; changed(); }
@@ -107,7 +114,8 @@ async function load(pos, play) {
   pendingPos = pos; emit('track'); emit('state');
   try {
     let src;
-    if (it.kind === 'track') { const t = S.tracks.get(it.id); if (!t) throw new Error('gone'); src = await trackSrc(t); }
+    if (it.kind === 'track') { const t = S.tracks.get(it.id); if (!t) throw new Error('gone'); src = await trackSrc(t, it.convert); }
+    else if (it.kind === 'file') src = await trackSrc({ path: it.id }, it.convert);
     else src = remote(it.kind === 'radio' ? await resolveStream(it.url) : it.url);
     if (my !== token) return;
     el.src = src; el.playbackRate = el.defaultPlaybackRate = it.kind === 'episode' ? S.settings.rate : 1;
@@ -119,9 +127,11 @@ async function load(pos, play) {
 async function start() { if (el === shaped && ctx.state !== 'running') ctx.resume(); await el.play(); }
 function failed(e) {
   const it = current(); if (!it) return;
+  // A familiar file name can hide an unusual codec (Apple Lossless in .m4a, for one): have the desktop app convert it, then try once more.
+  if (kind === 'desktop' && (it.kind === 'track' || it.kind === 'file') && !it.convert && el.error?.code >= 3) { it.convert = true; load(time().pos, wantPlay); return; }
   if (e?.name === 'NotAllowedError') { wantPlay = false; emit('state'); return; }
   emit('toast', it.kind === 'radio' ? `${it.title} isn't answering. Try another station.` : it.kind === 'episode' ? "That episode couldn't be loaded. Check your connection." : `Couldn't play "${it.title}". The file may have moved or be damaged.`);
-  if (it.kind === 'track' && wantPlay && ++fails < 5 && q.i < q.items.length - 1) { token++; setTimeout(() => step(1), 600); }
+  if ((it.kind === 'track' || it.kind === 'file') && wantPlay && ++fails < 5 && q.i < q.items.length - 1) { token++; setTimeout(() => step(1), 600); }
   else { token++; wantPlay = false; emit('state'); }
 }
 
@@ -164,7 +174,7 @@ function persist() {
 }
 export function restore() {
   applySound(); const s = S.queue; if (!s?.items?.length) return;
-  const ok = (x) => x.kind !== 'track' || S.tracks.has(x.id), cur = s.items[s.i];
+  const ok = (x) => x.kind !== 'file' && (x.kind !== 'track' || S.tracks.has(x.id)), cur = s.items[s.i];
   q.items = s.items.filter(ok); q.i = q.items.findIndex((x) => x.qid === cur?.qid);
   q.plain = s.plain ? s.plain.map((p) => q.items.find((x) => x.qid === p.qid)).filter(Boolean) : null;
   const pos = q.i < 0 ? 0 : s.pos; if (q.i < 0) q.i = q.items.length ? 0 : -1;

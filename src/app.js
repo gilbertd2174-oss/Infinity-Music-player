@@ -285,7 +285,9 @@ async function boot() {
   document.body.append(defs());
   a.state(); b.state(); on('track', track); on('state', states); on('queue', queueView); on('liked', marks); track(); render();
   let prog; on('import', (p) => { if (!p) { prog?.remove(); prog = null; return; } prog ||= h('div', { class: 'toast', role: 'status' }); prog.textContent = `Adding music: ${p.done} of ${p.total}`; if (!prog.isConnected) document.body.append(prog); });
-  eng.restore(); phone.addEventListener('change', () => { closeSheet(); render(); });
+  eng.restore();
+  if (plat.kind === 'desktop') { let line = Promise.resolve(); const take = () => { line = line.then(async () => eng.openFiles(await plat.takeOpened())); }; window.vog.onOpened(take); take(); }
+  phone.addEventListener('change', () => { closeSheet(); render(); });
   addEventListener('keydown', (e) => { if (e.target.closest('input:not([type=range]),select,dialog') || e.altKey) return; const c = e.ctrlKey || e.metaKey; if (e.key === ' ' && !e.target.closest('button')) eng.toggle(); else if (c && e.key === 'ArrowRight') eng.next(); else if (c && e.key === 'ArrowLeft') eng.prev(); else if (c && e.key === 'ArrowUp') $.setVol(S.settings.volume + 0.05); else if (c && e.key === 'ArrowDown') $.setVol(S.settings.volume - 0.05); else if (c && e.key === 'f') { const i = $.main.querySelector('.top input'); if (!i) return; i.focus(); } else return; e.preventDefault(); });
   let depth = 0, veil; const files = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
   addEventListener('dragenter', (e) => { if (files(e) && !depth++) document.body.append(veil = h('div', { class: 'drop' }, 'Drop to add to your library')); }); addEventListener('dragleave', (e) => { if (files(e) && !--depth) veil?.remove(); }); addEventListener('dragover', (e) => files(e) && e.preventDefault());

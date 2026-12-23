@@ -1,14 +1,14 @@
 {
   "name": "infinity-player",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Music, radio and podcast player for Windows, Linux and iOS",
   "main": "electron/main.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "start": "vite build && electron .",
-    "dist:linux": "vite build && electron-builder --linux",
-    "dist:win": "vite build && electron-builder --win",
+    "start": "node tools/get-ffmpeg.mjs linux win32 && vite build && electron .",
+    "dist:linux": "node tools/check-formats.mjs && node tools/get-ffmpeg.mjs linux && vite build && electron-builder --linux",
+    "dist:win": "node tools/check-formats.mjs && node tools/get-ffmpeg.mjs win32 && vite build && electron-builder --win",
     "ios": "vite build && cap sync ios && cap open ios"
   },
   "author": "VOG Audio <infinity-player@localhost>",
@@ -60,19 +60,83 @@
       ],
       "category": "AudioVideo",
       "icon": "build/icon.png",
-      "executableName": "infinity-player"
+      "executableName": "infinity-player",
+      "mimeTypes": [
+        "audio/mpeg",
+        "audio/mp4",
+        "audio/x-m4a",
+        "audio/x-m4b",
+        "audio/aac",
+        "audio/flac",
+        "audio/x-flac",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/vnd.wave",
+        "audio/ogg",
+        "audio/x-vorbis+ogg",
+        "audio/x-opus+ogg",
+        "audio/opus",
+        "audio/webm",
+        "audio/aiff",
+        "audio/x-aiff",
+        "audio/x-ms-wma",
+        "audio/x-ape",
+        "audio/x-wavpack",
+        "audio/x-tta",
+        "audio/x-musepack",
+        "audio/ac3",
+        "audio/eac3",
+        "audio/vnd.dts",
+        "audio/amr",
+        "audio/x-caf",
+        "audio/x-aifc",
+        "audio/basic",
+        "audio/x-voc",
+        "audio/x-matroska",
+        "audio/vnd.rn-realaudio",
+        "audio/x-speex",
+        "audio/x-shorten",
+        "audio/x-dsf",
+        "audio/x-dff",
+        "audio/dsf",
+        "audio/dff",
+        "audio/mp2"
+      ],
+      "extraResources": [
+        {
+          "from": "vendor/linux",
+          "to": "ffmpeg",
+          "filter": [
+            "ffmpeg*",
+            "LICENSE.md",
+            "licenses/**"
+          ]
+        }
+      ]
     },
     "win": {
       "target": [
         "nsis",
         "zip"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "vendor/win32",
+          "to": "ffmpeg",
+          "filter": [
+            "ffmpeg*",
+            "LICENSE.md",
+            "licenses/**"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "Infinity-Player-${version}-Setup.${ext}"
+      "artifactName": "Infinity-Player-${version}-Setup.${ext}",
+      "include": "build/associate.nsh"
     }
   }
 }

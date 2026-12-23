@@ -4,12 +4,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { parseFile } from 'music-metadata';
+import { convert, clearConverted } from './convert.js';
+import { NATIVE, CONVERT } from './formats.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(here, '..', 'dist');
-const AUDIO = new Set(['.mp3', '.m4a', '.aac', '.flac', '.wav', '.ogg', '.oga', '.opus', '.weba', '.m4b']);
+const AUDIO = new Set([...NATIVE, ...CONVERT].map((x) => '.' + x));
+const MUST_CONVERT = new Set(CONVERT.map((x) => '.' + x));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff',
-  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.m4b': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg', '.weba': 'audio/webm' };
+  '.mp3': 'audio/mpeg', '.mpga': 'audio/mpeg', '.m4r': 'audio/mp4', '.m4a': 'audio/mp4', '.m4b': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg', '.weba': 'audio/webm' };
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'vog', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 if (process.env.VOG_USER_DATA) app.setPath('userData', process.env.VOG_USER_DATA);
@@ -26,14 +29,15 @@ async function saveSources() {
 }
 const isAudio = (p) => AUDIO.has(path.extname(p).toLowerCase());
 const inside = (root, p) => { const r = path.relative(root, p); return r !== '' && !r.startsWith('..' + path.sep) && r !== '..' && !path.isAbsolute(r); };
-const allowed = (p) => isAudio(p) && (sources.files.includes(p) || sources.folders.some((f) => inside(f, p)));
+const opened = new Set(); // files opened from outside the library, for this session only
+const allowed = (p) => isAudio(p) && (opened.has(p) || sources.files.includes(p) || sources.folders.some((f) => inside(f, p)));
 
 async function addPaths(paths) {
   for (const p of paths) {
     const st = await fs.stat(p).catch(() => null);
     if (!st) continue;
     if (st.isDirectory()) { if (!sources.folders.includes(p)) sources.folders.push(p); }
-    else if (isAudio(p) && !allowed(p)) sources.files.push(p);
+    else if (isAudio(p) && !sources.files.includes(p) && !sources.folders.some((f) => inside(f, p))) sources.files.push(p);
   }
   await saveSources();
 }
@@ -81,6 +85,18 @@ handle('read-tags', async (p) => {
   const pic = m.common.picture?.[0];
   return { common: { title: m.common.title, artist: m.common.artist, album: m.common.album, albumartist: m.common.albumartist, year: m.common.year, genre: m.common.genre, track: m.common.track, disk: m.common.disk }, duration: m.format.duration, picture: pic ? { data: pic.data, format: pic.format } : null };
 });
+/* ---- "Open with" and double-clicked files ---- */
+let pending = [];
+async function openArgs(args, cwd) {
+  for (const a of args) {
+    if (!a || a.startsWith('-')) continue;
+    let p; try { p = a.startsWith('file://') ? fileURLToPath(a) : path.resolve(cwd, a); } catch { continue; }
+    const st = isAudio(p) && await fs.stat(p).catch(() => null);
+    if (st && st.isFile()) { opened.add(p); pending.push(p); }
+  }
+  if (pending.length) BrowserWindow.getAllWindows()[0]?.webContents.send('opened');
+}
+handle('take-opened', () => pending.splice(0));
 handle('show', (p) => { if (allowed(p)) shell.showItemInFolder(p); });
 
 /* ---- vog:// serves the interface, local audio, and radio/podcast streams ---- */
@@ -92,10 +108,13 @@ async function serveApp(url) {
   catch { return new Response('', { status: 404 }); }
 }
 async function serveMedia(url, request) {
-  const p = url.searchParams.get('p') || '';
+  let p = url.searchParams.get('p') || '';
   if (!allowed(p)) return new Response('', { status: 403, headers: cors });
-  const st = await fs.stat(p).catch(() => null);
+  let st = await fs.stat(p).catch(() => null);
   if (!st) return new Response('', { status: 404, headers: cors });
+  if (MUST_CONVERT.has(path.extname(p).toLowerCase()) || url.searchParams.has('convert')) {
+    try { p = await convert(p, st); st = await fs.stat(p); } catch (e) { console.error('Convert failed:', e.message); return new Response('', { status: 415, headers: cors }); }
+  }
   const base = { ...cors, 'Content-Type': MIME[path.extname(p).toLowerCase()], 'Accept-Ranges': 'bytes' };
   const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
   let start = 0, end = st.size - 1, status = 200;
@@ -134,9 +153,10 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('vog://app/')) e.preventDefault(); });
   win.loadURL('vog://app/index.html');
 }
-app.on('second-instance', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+app.on('second-instance', (_e, argv, cwd) => { openArgs(argv.slice(1), cwd); const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
 app.whenReady().then(async () => {
   await loadSources();
+  clearConverted();
   session.defaultSession.setPermissionRequestHandler((_w, _p, cb) => cb(false));
   protocol.handle('vog', (request) => {
     const url = new URL(request.url);
@@ -145,6 +165,7 @@ app.whenReady().then(async () => {
     if (url.host === 'stream') return serveRemote(url, request);
     return new Response('', { status: 404 });
   });
+  await openArgs(process.argv.slice(app.isPackaged ? 1 : 2), process.cwd());
   createWindow();
 });
 app.on('window-all-closed', () => app.quit());

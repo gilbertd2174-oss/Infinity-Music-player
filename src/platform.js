@@ -107,19 +107,31 @@ export async function removeTrack(t) {
   else await dbDel('files', t.id);
   await deleteTracks([t.id]);
 }
+// Files opened by double-click play straight away without joining the library.
+export async function takeOpened() {
+  const out = [];
+  for (const path of await window.vog.takeOpened()) {
+    const t = S.tracks.get(path);
+    if (t && !t.missing) { out.push({ kind: 'track', id: t.id, title: t.title, sub: t.artist, art: t.art, dur: t.dur }); continue; }
+    let m = { common: {} }; try { m = await window.vog.readTags(path); } catch { /* play it by name */ }
+    out.push({ kind: 'file', id: path, title: m.common.title || path.split(/[/\\]/).pop().replace(/\.[^.]+$/, ''), sub: m.common.artist || 'Opened file', dur: m.duration || 0,
+      pic: m.picture ? URL.createObjectURL(new Blob([m.picture.data], { type: m.picture.format })) : null });
+  }
+  return out;
+}
 export const showFile = kind === 'desktop' ? (t) => window.vog.show(t.path) : null;
 
 /* ---- playable addresses ---- */
 const fileSrc = async (path) => Capacitor.convertFileSrc((await Filesystem.getUri({ path, directory: Directory.Documents })).uri);
 let lastBlob;
-export async function trackSrc(t) {
-  if (kind === 'desktop') return `vog://media/?p=${Q(t.path)}`;
+export async function trackSrc(t, convert) {
+  if (kind === 'desktop') return `vog://media/?p=${Q(t.path)}${convert ? '&convert=1' : ''}`;
   if (kind === 'ios') return fileSrc(t.path);
   const f = await dbGet('files', t.id); if (!f) throw new Error('File missing');
   if (lastBlob) URL.revokeObjectURL(lastBlob);
   return lastBlob = URL.createObjectURL(f);
 }
-export const remote = (u) => kind === 'desktop' && u ? `vog://stream/?u=${Q(u)}` : u;
+export const remote = (u) => kind === 'desktop' && u && !u.startsWith('blob:') ? `vog://stream/?u=${Q(u)}` : u;
 export async function fetchText(u) {
   if (kind === 'ios') { const r = await CapacitorHttp.get({ url: u, responseType: 'text', connectTimeout: 15000, readTimeout: 20000 }); if (r.status >= 400) throw new Error(`The server answered ${r.status}`); return typeof r.data === 'string' ? r.data : JSON.stringify(r.data); }
   const r = await fetch(remote(u), { signal: AbortSignal.timeout(20000) });

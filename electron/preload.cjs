@@ -8,5 +8,7 @@ contextBridge.exposeInMainWorld('vog', {
   scan: call('scan'),
   readTags: call('read-tags'),
   show: call('show'),
+  takeOpened: call('take-opened'),
+  onOpened: (fn) => ipcRenderer.on('opened', () => fn()),
   addFiles: (files) => ipcRenderer.invoke('add-paths', files.map((f) => webUtils.getPathForFile(f)).filter(Boolean)),
 });

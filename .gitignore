@@ -2,3 +2,4 @@ node_modules
 dist
 release
 ios/App/App/public
+vendor
