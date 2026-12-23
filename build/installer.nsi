@@ -1,7 +1,7 @@
 ; Windows installer, run by tools/make-installer.mjs
 Unicode true
 !include "MUI2.nsh"
-!include "${__FILEDIR__}/associate.nsh"
+!include "${ASSOC}"
 Name "Infinity Player"
 OutFile "${OUT}"
 RequestExecutionLevel user
@@ -33,7 +33,7 @@ Section
   go:
   RMDir /r "$INSTDIR"
   SetOutPath "$INSTDIR"
-  File /r "${SRC}/*"
+  File /r "${SRC}${SEP}*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Infinity Player.lnk" "$INSTDIR\Infinity Player.exe"
   CreateShortcut "$DESKTOP\Infinity Player.lnk" "$INSTDIR\Infinity Player.exe"
